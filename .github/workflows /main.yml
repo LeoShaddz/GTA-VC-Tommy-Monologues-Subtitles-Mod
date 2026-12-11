@@ -1,0 +1,51 @@
+name: Build VCTommyMonologue
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # GTA Vice City 1.0 e 32 bits: o .asi precisa ser compilado em x86
+      - name: Setup MSVC (x86)
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+
+      - name: Build VCTommyMonologue.asi
+        shell: cmd
+        run: >
+          cl /nologo /O2 /MD /LD /W3 /D_CRT_SECURE_NO_WARNINGS VCTommyMonologue.cpp
+          /Fe:VCTommyMonologue.asi
+          /link /DLL
+
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/VCTommyMonologue | Out-Null
+          Copy-Item VCTommyMonologue.asi dist/VCTommyMonologue/
+          Copy-Item VCTommyMonologue.ini dist/VCTommyMonologue/
+          Compress-Archive -Path dist/VCTommyMonologue/* -DestinationPath VCTommyMonologue.zip -Force
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VCTommyMonologue
+          path: dist/VCTommyMonologue/*
+
+      - name: Create release (on tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: VCTommyMonologue.zip
